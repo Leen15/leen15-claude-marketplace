@@ -24,7 +24,7 @@ Choose the model from the shape of the task, not its size in files. Pass it via 
 | Model | Use for | Avoid for |
 |---|---|---|
 | `gpt-6-luna` (fast, cheap) | Recon and read-only sweeps with a compact answer (find usages, collect values from logs, list files matching a rule); small scoped edits with a single clear rule; one-shot checks (run lint/tests, report result). Think "Haiku-class worker". | Anything with more than ~3 dependent steps, where step N depends on what it learned in step N-1; tasks that need to keep a plan in mind for a long time. It is very capable per step but loses track of long multi-step work. |
-| `gpt-6.1-sol` (default) | Multi-step work: edits that need understanding across files, end-to-end verification with setup/check/cleanup, debugging with retries, anything with a non-trivial acceptance checklist. | Trivial lookups (wasteful). |
+| `gpt-6.2-sol` (default) | Multi-step work: edits that need understanding across files, end-to-end verification with setup/check/cleanup, debugging with retries, anything with a non-trivial acceptance checklist. | Trivial lookups (wasteful). |
 
 Rules of thumb:
 - Read-only + one question + answer fits in a few lines → Luna.
