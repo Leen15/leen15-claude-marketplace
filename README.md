@@ -34,6 +34,75 @@ Delegate well-scoped tasks to the **Codex CLI** (GPT) to save Claude context tok
 - Requires the `codex` CLI installed and logged in; model and reasoning effort
   come from your Codex config (extra flags via `CODEX_DELEGATE_ARGS`).
 
+### `claude-delegate`
+
+Delegate well-scoped tasks to a **second Claude Code profile** (another account
+with its own quota) running headless.
+
+- **`/claude-delegate <task>`** — same flow as `codex-delegate`: Claude writes a
+  non-interactive prompt, runs the worker in the background with
+  `claude -p --output-format json --no-session-persistence --permission-mode bypassPermissions` from the
+  repo directory, then reads back only the final message, turns/tokens,
+  `git status` and `git diff --stat`, and reviews the diff itself.
+- The worker is launched through `CLAUDE_DELEGATE_BIN` (default `claude-zed2`,
+  a wrapper that sets `CLAUDE_CONFIG_DIR` to the second profile; see
+  [Worker setup](#worker-setup)). Model via
+  `CLAUDE_DELEGATE_MODEL` (default `sonnet`), extra flags via
+  `CLAUDE_DELEGATE_ARGS`.
+- The worker may read shared memory but cannot write it (Hindsight write tools
+  are disallowed, local memory writes are forbidden in its system prompt),
+  cannot ask questions, commit/push or delegate again.
+- Do not enable this plugin in the worker profile itself.
+
+#### Worker setup
+
+The plugin does not create the worker: it needs a separate Claude Code profile
+logged in with the second account, and a launcher command for it.
+
+1. **Launcher.** A small script in your `PATH` that starts Claude Code with the
+   worker's config dir (`CLAUDE_CONFIG_DIR` keeps profiles, logins and quotas
+   apart). It must set the variable itself, so the orchestrator's own
+   `CLAUDE_CONFIG_DIR` (inherited by the Bash tool) does not leak into the worker:
+
+   ```bash
+   #!/usr/bin/env bash
+   # ~/.local/bin/claude-worker
+   CLAUDE_CONFIG_DIR="$HOME/.claude-worker" exec claude "$@"
+   ```
+
+   Replace `claude` with the full path of the binary you use (e.g. the one an
+   editor integration installs) if it is not in `PATH`. `chmod +x` the script.
+
+2. **Login once.** Run the launcher interactively, `/login` with the second
+   account, then `/mcp` to authenticate the MCP servers the worker needs.
+   To skip the first-run wizard set `"hasCompletedOnboarding": true` in
+   `~/.claude-worker/.claude.json`.
+
+3. **Share what the worker should see** (optional), via symlinks from the
+   orchestrator profile into the worker profile: the global `CLAUDE.md`,
+   `projects/` (per-project auto memory; also makes interactive sessions
+   resumable from either account), local `skills/`. Copy `mcpServers` from the
+   orchestrator's `.claude.json` with `jq` rather than symlinking that file: it
+   holds the account login. Keep the worker's `settings.json` without
+   `claude-delegate` enabled, so the worker cannot delegate again.
+
+4. **Point the orchestrator at the launcher.** If the launcher is not named
+   `claude-zed2`, set `CLAUDE_DELEGATE_BIN` in the orchestrator profile's
+   `settings.json`, so every session (and its Bash tool) gets it:
+
+   ```json
+   {
+     "env": {
+       "CLAUDE_DELEGATE_BIN": "/Users/you/.local/bin/claude-worker",
+       "CLAUDE_DELEGATE_MODEL": "sonnet"
+     }
+   }
+   ```
+
+5. **Check it.** `claude-worker auth status` must show the second account, and
+   `claude-worker -p "Reply with exactly: OK" --model haiku --no-session-persistence`
+   must print `OK` (this also proves it runs from inside another Claude session).
+
 ## Install (teammates)
 
 ```
@@ -68,6 +137,10 @@ plugins/codex-delegate/
   .claude-plugin/plugin.json         plugin manifest
   skills/codex-delegate/SKILL.md     the /codex-delegate skill
   skills/codex-delegate/run.sh       runs codex exec and prints summary + diff stat
+plugins/claude-delegate/
+  .claude-plugin/plugin.json         plugin manifest
+  skills/claude-delegate/SKILL.md    the /claude-delegate skill
+  skills/claude-delegate/run.sh      runs the worker profile headless and prints summary + diff stat
 ```
 
 ## Notes
