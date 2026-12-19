@@ -8,6 +8,11 @@
 #   CLAUDE_DELEGATE_BIN    launcher for the worker profile (default: claude-zed2 in PATH)
 #   CLAUDE_DELEGATE_MODEL  worker model alias or id (default: sonnet)
 #   CLAUDE_DELEGATE_ARGS   extra claude flags (e.g. "--max-turns 60")
+#   CLAUDE_DELEGATE_RATE_LIMIT_FILE  optional path: while the worker runs, the latest
+#                          rate_limit_event info it receives (plan usage windows read from
+#                          the API response headers) is written there atomically as
+#                          {"updatedAt": <epoch s>, "rate_limit_info": {...}}. Lets external
+#                          tools show the worker account's usage without polling the usage API.
 set -u
 
 repo="${1:?usage: run.sh <repo_dir> <prompt_file> [task_name]}"
@@ -25,6 +30,9 @@ out_dir="${TMPDIR:-/tmp}/claude-delegate"
 mkdir -p "$out_dir"
 stamp="$(date +%Y%m%d-%H%M%S)"
 result="$out_dir/$name-$stamp.json"
+raw="$out_dir/$name-$stamp.jsonl"
+rl_file="${CLAUDE_DELEGATE_RATE_LIMIT_FILE:-}"
+[ -n "$rl_file" ] && mkdir -p "$(dirname "$rl_file")"
 log="$out_dir/$name-$stamp.stderr.log"
 
 # The worker shares memory with the orchestrator: it may read it but must not write it.
@@ -42,14 +50,29 @@ start=$(date +%s)
 # orchestrator profile and headless runs must not clutter its /resume list.
 # shellcheck disable=SC2086
 (cd "$repo" && "$bin" -p "$(cat "$prompt_file")" \
-  --output-format json \
+  --output-format stream-json --verbose \
   --no-session-persistence \
   --permission-mode bypassPermissions \
   --model "$model" \
   --append-system-prompt "$worker_rules" \
   --disallowedTools "$deny" \
-  ${CLAUDE_DELEGATE_ARGS:-}) < /dev/null > "$result" 2> "$log"
-status=$?
+  ${CLAUDE_DELEGATE_ARGS:-}) < /dev/null 2> "$log" | while IFS= read -r line || [ -n "$line" ]; do
+  printf '%s\n' "$line" >> "$raw"
+  [ -n "$rl_file" ] || continue
+  case "$line" in
+    *rate_limit_event*)
+      tmp="$rl_file.tmp.$$"
+      if printf '%s' "$line" | jq -ce 'select(.type == "rate_limit_event") | {updatedAt: (now | floor), rate_limit_info}' > "$tmp" 2>/dev/null; then
+        mv -f "$tmp" "$rl_file"
+      else
+        rm -f "$tmp"
+      fi
+      ;;
+  esac
+done
+status=${PIPESTATUS[0]}
+# The final "result" event has the same shape as --output-format json.
+jq -c 'select(.type == "result")' "$raw" 2>/dev/null | tail -1 > "$result"
 elapsed=$(( $(date +%s) - start ))
 
 echo "=== worker exit=$status elapsed=${elapsed}s model=$model args=${CLAUDE_DELEGATE_ARGS:-(none)}"
@@ -59,7 +82,7 @@ if jq -e . "$result" >/dev/null 2>&1; then
   jq -r '.result // "(no result field)"' "$result"
 else
   echo "=== no JSON result; last lines of output and stderr below"
-  tail -20 "$result"
+  tail -20 "$raw"
   tail -20 "$log"
 fi
 echo
@@ -69,5 +92,5 @@ if git -C "$repo" rev-parse --git-dir >/dev/null 2>&1; then
   echo "=== git diff --stat"
   git -C "$repo" diff --stat
 fi
-echo "=== full output (do not read unless needed): $result (stderr: $log)"
+echo "=== full output (do not read unless needed): $raw (stderr: $log)"
 exit $status

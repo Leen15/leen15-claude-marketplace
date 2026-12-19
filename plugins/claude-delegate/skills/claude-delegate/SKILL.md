@@ -61,7 +61,8 @@ CLAUDE_DELEGATE_MODEL=haiku bash "<this skill's base directory>/run.sh" ...
 Tell the user in the same line which model you picked and why (e.g. "delegating to claude-zed2 (Haiku: read-only sweep)").
 
 Run it with the Bash tool and `run_in_background: true` (tasks take minutes). You are notified when it ends; do not poll. The script:
-- runs `claude-zed2 -p "<prompt>" --output-format json --permission-mode bypassPermissions --model <model>` from the repo directory, with stdin closed;
+- runs `claude-zed2 -p "<prompt>" --output-format stream-json --verbose --permission-mode bypassPermissions --model <model>` from the repo directory, with stdin closed;
+- if `CLAUDE_DELEGATE_RATE_LIMIT_FILE` is set, keeps the worker's latest plan usage (from its `rate_limit_event`s) in that file while it runs;
 - prints only: exit code, elapsed time, turns, tokens, the worker's final message, `git status --short`, `git diff --stat`, and the path of the full JSON output.
 
 If the output says the worker hit its usage limit or is not logged in, tell the user and do the task yourself or wait; do not retry in a loop.

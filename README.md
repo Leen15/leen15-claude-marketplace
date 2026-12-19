@@ -41,7 +41,7 @@ with its own quota) running headless.
 
 - **`/claude-delegate <task>`** — same flow as `codex-delegate`: Claude writes a
   non-interactive prompt, runs the worker in the background with
-  `claude -p --output-format json --no-session-persistence --permission-mode bypassPermissions` from the
+  `claude -p --output-format stream-json --verbose --no-session-persistence --permission-mode bypassPermissions` from the
   repo directory, then reads back only the final message, turns/tokens,
   `git status` and `git diff --stat`, and reviews the diff itself.
 - The worker is launched through `CLAUDE_DELEGATE_BIN` (default `claude-zed2`,
@@ -49,6 +49,11 @@ with its own quota) running headless.
   [Worker setup](#worker-setup)). Model via
   `CLAUDE_DELEGATE_MODEL` (default `sonnet`), extra flags via
   `CLAUDE_DELEGATE_ARGS`.
+- Optional `CLAUDE_DELEGATE_RATE_LIMIT_FILE`: while the worker runs, its latest
+  `rate_limit_event` (5-hour and weekly plan usage read from the API response
+  headers) is written there as `{"updatedAt": <epoch s>, "rate_limit_info": {...}}`.
+  Useful to show the worker account's usage in an external tool without polling
+  the usage API. Unset by default.
 - The worker may read shared memory but cannot write it (Hindsight write tools
   are disallowed, local memory writes are forbidden in its system prompt),
   cannot ask questions, commit/push or delegate again.
