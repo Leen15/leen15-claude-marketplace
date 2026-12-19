@@ -2,7 +2,7 @@
   "name": "claude-delegate",
   "displayName": "Claude Delegate",
   "description": "Delegate well-scoped exploratory or mechanical tasks to a second Claude Code profile (another account, own quota) running headless, and read back only a short summary + git diff.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": {
     "name": "Luca Mattivi",
     "email": "luca@mattivi.io"

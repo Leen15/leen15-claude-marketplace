@@ -44,25 +44,35 @@ with its own quota) running headless.
   `claude -p --output-format stream-json --verbose --no-session-persistence --permission-mode bypassPermissions` from the
   repo directory, then reads back only the final message, turns/tokens,
   `git status` and `git diff --stat`, and reviews the diff itself.
-- The worker is launched through `CLAUDE_DELEGATE_BIN` (default `claude-zed2`,
-  a wrapper that sets `CLAUDE_CONFIG_DIR` to the second profile; see
-  [Worker setup](#worker-setup)). Model via
+- The worker is launched through `CLAUDE_DELEGATE_BIN`, **required** (no
+  default): the launcher of the worker account, i.e. a command that sets
+  `CLAUDE_CONFIG_DIR` to the worker profile. You choose the account; to use
+  another one for a single task, tell Claude which account to use. Model via
   `CLAUDE_DELEGATE_MODEL` (default `sonnet`), extra flags via
   `CLAUDE_DELEGATE_ARGS`.
 - Optional `CLAUDE_DELEGATE_RATE_LIMIT_FILE`: while the worker runs, its latest
   `rate_limit_event` (5-hour and weekly plan usage read from the API response
   headers) is written there as `{"updatedAt": <epoch s>, "rate_limit_info": {...}}`.
   Useful to show the worker account's usage in an external tool without polling
-  the usage API. Unset by default.
+  the usage API. Unset by default; not needed with claude-tribe, which records
+  usage itself.
 - The worker may read shared memory but cannot write it (Hindsight write tools
   are disallowed, local memory writes are forbidden in its system prompt),
   cannot ask questions, commit/push or delegate again.
-- Do not enable this plugin in the worker profile itself.
 
 #### Worker setup
 
 The plugin does not create the worker: it needs a separate Claude Code profile
 logged in with the second account, and a launcher command for it.
+
+**Recommended: [claude-tribe](https://github.com/Leen15/claude-tribe).** It
+creates a launcher per account (`claude-<alias>`), keeps worker profiles in sync
+with the main one (`CLAUDE.md`, skills, project memory, MCP servers), sets
+`CLAUDE_DELEGATE_BIN` in each profile, blocks self-delegation, workers calling
+the main account and delegation chains, and shows every account's usage. Follow
+its README, log in once with `claude-<alias>` (`/login`), and the plugin works.
+
+**Manual setup**, without claude-tribe:
 
 1. **Launcher.** A small script in your `PATH` that starts Claude Code with the
    worker's config dir (`CLAUDE_CONFIG_DIR` keeps profiles, logins and quotas
@@ -75,8 +85,8 @@ logged in with the second account, and a launcher command for it.
    CLAUDE_CONFIG_DIR="$HOME/.claude-worker" exec claude "$@"
    ```
 
-   Replace `claude` with the full path of the binary you use (e.g. the one an
-   editor integration installs) if it is not in `PATH`. `chmod +x` the script.
+   Replace `claude` with the full path of the binary if it is not in `PATH`.
+   `chmod +x` the script.
 
 2. **Login once.** Run the launcher interactively, `/login` with the second
    account, then `/mcp` to authenticate the MCP servers the worker needs.
@@ -91,9 +101,9 @@ logged in with the second account, and a launcher command for it.
    holds the account login. Keep the worker's `settings.json` without
    `claude-delegate` enabled, so the worker cannot delegate again.
 
-4. **Point the orchestrator at the launcher.** If the launcher is not named
-   `claude-zed2`, set `CLAUDE_DELEGATE_BIN` in the orchestrator profile's
-   `settings.json`, so every session (and its Bash tool) gets it:
+4. **Point the orchestrator at the launcher.** Set `CLAUDE_DELEGATE_BIN` in the
+   orchestrator profile's `settings.json`, so every session (and its Bash tool)
+   gets it:
 
    ```json
    {
@@ -108,17 +118,14 @@ logged in with the second account, and a launcher command for it.
    `claude-worker -p "Reply with exactly: OK" --model haiku --no-session-persistence`
    must print `OK` (this also proves it runs from inside another Claude session).
 
-## Install (teammates)
+## Install
 
 ```
-/plugin marketplace add <git-url-of-this-repo>
+/plugin marketplace add Leen15/leen15-claude-marketplace
 /plugin install handoff@leen15-claude-marketplace
 /plugin install codex-delegate@leen15-claude-marketplace
+/plugin install claude-delegate@leen15-claude-marketplace
 ```
-
-Replace `<git-url-of-this-repo>` with the SSH/HTTPS URL once it's pushed
-(e.g. `git@github.com:leen15/leen15-claude-marketplace.git`), or use
-`leen15/leen15-claude-marketplace` for a public GitHub repo.
 
 After install the skill is available as `/handoff:handoff` (or just `/handoff`).
 The hook requires a one-time approval per teammate the first time it runs.

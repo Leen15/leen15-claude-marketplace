@@ -5,7 +5,8 @@
 #
 # Usage: run.sh <repo_dir> <prompt_file> [task_name]
 # Env:
-#   CLAUDE_DELEGATE_BIN    launcher for the worker profile (default: claude-zed2 in PATH)
+#   CLAUDE_DELEGATE_BIN    launcher for the worker profile (required: no implicit default, so a
+#                          session can never delegate to an account nobody chose)
 #   CLAUDE_DELEGATE_MODEL  worker model alias or id (default: sonnet)
 #   CLAUDE_DELEGATE_ARGS   extra claude flags (e.g. "--max-turns 60")
 #   CLAUDE_DELEGATE_RATE_LIMIT_FILE  optional path: while the worker runs, the latest
@@ -18,9 +19,10 @@ set -u
 repo="${1:?usage: run.sh <repo_dir> <prompt_file> [task_name]}"
 prompt_file="${2:?usage: run.sh <repo_dir> <prompt_file> [task_name]}"
 name="${3:-task}"
-bin="${CLAUDE_DELEGATE_BIN:-claude-zed2}"
+bin="${CLAUDE_DELEGATE_BIN:-}"
 model="${CLAUDE_DELEGATE_MODEL:-sonnet}"
 
+[ -n "$bin" ] || { echo "CLAUDE_DELEGATE_BIN is not set: point it at the worker launcher (see \"Worker setup\" in the marketplace README)"; exit 127; }
 command -v "$bin" >/dev/null 2>&1 || { echo "worker launcher not found: $bin (set CLAUDE_DELEGATE_BIN; see \"Worker setup\" in the marketplace README)"; exit 127; }
 command -v jq >/dev/null 2>&1 || { echo "jq not found in PATH"; exit 127; }
 [ -d "$repo" ] || { echo "repo dir not found: $repo"; exit 2; }

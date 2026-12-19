@@ -3,11 +3,13 @@ name: claude-delegate
 description: Delegate a well-scoped task to a second Claude Code profile (another account with its own quota) running headless, then review only its short final message and the git diff. Use to save this account's quota and context on exploratory or mechanical work with clear acceptance criteria (sweeping many files, repetitive edits across many files, end-to-end checks with curl/docker, digging through logs). Not for tiny edits or tasks that need decisions from the user. Usage: /claude-delegate <task description>
 ---
 
-Delegate work to a **second Claude Code profile** (launcher `claude-zed2`, another account) as a worker. The worker spends its own account's quota on reading files, running commands and retrying; this session only pays for writing the prompt and reading back a compact result. This session stays responsible for the decision, the review and the final verification.
+Delegate work to a **second Claude Code profile** (another account, started by the launcher in `CLAUDE_DELEGATE_BIN`) as a worker. The worker spends its own account's quota on reading files, running commands and retrying; this session only pays for writing the prompt and reading back a compact result. This session stays responsible for the decision, the review and the final verification.
 
 The worker loads the repo's `CLAUDE.md`/`AGENTS.md`, the shared global `CLAUDE.md`, the shared per-project memory and the same MCP servers. `run.sh` forbids it to write memories (Hindsight writes are blocked, local memory writes are forbidden by its system prompt), to ask questions, to commit/push and to delegate again.
 
-Requires a logged-in worker profile and its launcher (`CLAUDE_DELEGATE_BIN`, default `claude-zed2`): see "Worker setup" in the marketplace README. If `run.sh` reports the launcher missing, tell the user instead of improvising another worker.
+Requires a logged-in worker profile and its launcher in `CLAUDE_DELEGATE_BIN` (no default): see "Worker setup" in the marketplace README. If `run.sh` reports the launcher missing or the variable unset, tell the user instead of improvising another worker.
+
+The user chooses the worker account. `CLAUDE_DELEGATE_BIN` from the profile is the default; if the user names another account for a task, prefix the run with `CLAUDE_DELEGATE_BIN=<that account's launcher>`. You may suggest the least loaded account when usage data is available, but never pick another one on your own.
 
 ## When to delegate
 
@@ -58,10 +60,10 @@ bash "<this skill's base directory>/run.sh" "<repo_dir>" "<prompt_file>" "<task-
 CLAUDE_DELEGATE_MODEL=haiku bash "<this skill's base directory>/run.sh" ...
 ```
 
-Tell the user in the same line which model you picked and why (e.g. "delegating to claude-zed2 (Haiku: read-only sweep)").
+Tell the user in the same line which model you picked and why (e.g. "delegating to claude-2 (Haiku: read-only sweep)").
 
 Run it with the Bash tool and `run_in_background: true` (tasks take minutes). You are notified when it ends; do not poll. The script:
-- runs `claude-zed2 -p "<prompt>" --output-format stream-json --verbose --permission-mode bypassPermissions --model <model>` from the repo directory, with stdin closed;
+- runs `$CLAUDE_DELEGATE_BIN -p "<prompt>" --output-format stream-json --verbose --permission-mode bypassPermissions --model <model>` from the repo directory, with stdin closed;
 - if `CLAUDE_DELEGATE_RATE_LIMIT_FILE` is set, keeps the worker's latest plan usage (from its `rate_limit_event`s) in that file while it runs;
 - prints only: exit code, elapsed time, turns, tokens, the worker's final message, `git status --short`, `git diff --stat`, and the path of the full JSON output.
 
