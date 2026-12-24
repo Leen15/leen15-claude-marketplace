@@ -1,6 +1,6 @@
 {
   "name": "leen15-claude-marketplace",
-  "description": "Personal Claude Code plugins by leen15",
+  "description": "Claude Code plugins to clear the context without losing the thread and delegate heavy work to Codex or a second Claude account.",
   "version": "1.0.0",
   "owner": {
     "name": "Luca Mattivi",

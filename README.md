@@ -1,6 +1,60 @@
 # leen15-claude-marketplace
 
-Personal [Claude Code](https://claude.com/claude-code) plugin marketplace.
+**Long [Claude Code](https://claude.com/claude-code) sessions fill the context
+window and burn through your plan quota.** These plugins let you clear the
+context without losing the thread, and hand the heavy work to another agent.
+
+| Plugin | When you need it | What it does |
+|---|---|---|
+| [`handoff`](#handoff) | The session is long and you want to `/clear` without explaining everything again | Saves decisions, dead ends and next steps to a brief, and resumes from it in a fresh session |
+| [`codex-delegate`](#codex-delegate) | A sweep or a mechanical edit would eat your Claude context | Runs the task in the Codex CLI; Claude reads back a short summary and reviews the diff |
+| [`claude-delegate`](#claude-delegate) | Same, but you have a second Claude account | Runs the task headless on the other account, with its own quota |
+
+Each plugin works on its own: install only the ones you need.
+
+## Install
+
+Inside Claude Code, add the marketplace:
+
+```
+/plugin marketplace add Leen15/leen15-claude-marketplace
+```
+
+Then install the plugins you want:
+
+```
+/plugin install handoff@leen15-claude-marketplace
+/plugin install codex-delegate@leen15-claude-marketplace
+/plugin install claude-delegate@leen15-claude-marketplace
+```
+
+`handoff` needs `python3` for its reminder hook, which asks for a one-time
+approval the first time it runs. `codex-delegate` needs the `codex` CLI logged
+in. `claude-delegate` needs a [worker profile](#worker-setup).
+
+To update:
+
+```
+/plugin marketplace update leen15-claude-marketplace
+```
+
+## Quick start: `handoff`
+
+When a session gets long, save a brief and clear the context:
+
+```
+/handoff
+/clear
+```
+
+Then pick up where you left off:
+
+```
+/handoff resume
+```
+
+`/handoff list` shows the saved briefs. If autocomplete shows the skill as
+`/handoff:handoff`, it is the same command.
 
 ## Plugins
 
@@ -117,24 +171,6 @@ its README, log in once with `claude-<alias>` (`/login`), and the plugin works.
 5. **Check it.** `claude-worker auth status` must show the second account, and
    `claude-worker -p "Reply with exactly: OK" --model haiku --no-session-persistence`
    must print `OK` (this also proves it runs from inside another Claude session).
-
-## Install
-
-```
-/plugin marketplace add Leen15/leen15-claude-marketplace
-/plugin install handoff@leen15-claude-marketplace
-/plugin install codex-delegate@leen15-claude-marketplace
-/plugin install claude-delegate@leen15-claude-marketplace
-```
-
-After install the skill is available as `/handoff:handoff` (or just `/handoff`).
-The hook requires a one-time approval per teammate the first time it runs.
-
-### Updating
-
-```
-/plugin marketplace update leen15-claude-marketplace
-```
 
 ## Layout
 
